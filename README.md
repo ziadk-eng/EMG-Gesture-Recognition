@@ -1,8 +1,8 @@
 # Assignment 2: GRABMyo EMG Gesture Recognition
 
-This project builds a reproducible seven-class EMG gesture classifier and evaluates it on people and a session that are fully excluded from model development. The notebook is `Assignment_2_EMG_Gesture_Recognition.ipynb`.
+This project builds a reproducible seven-class EMG gesture classifier and evaluates it on people and a session that are fully excluded from model development. The source notebook is `Assignment_2_EMG_Gesture_Recognition.ipynb`; `Assignment_2_EMG_Gesture_Recognition_Colab_Run.ipynb` preserves the uploaded executed run and outputs.
 
-The companion [PDF methods report](output/pdf/Assignment_2_EMG_Gesture_Recognition_Report.pdf) explains each pipeline stage and includes a labeled diagram for the dataset, exploration, preprocessing, features, split, grouped cross-validation, model tuning, and evaluation. Signal plots in the report are explicitly marked schematic where the data were not available. Regenerate it with `python build_report.py` after installing the requirements.
+The companion [PDF methods report](output/pdf/Assignment_2_EMG_Gesture_Recognition_Report.pdf) explains each pipeline stage and includes labeled diagrams plus nine visualizations exported from the completed Colab run: training signals, RMS, PSD, filtered signals, feature distributions/correlations, confusion matrix, per-class F1, and participant accuracy. Regenerate it with `python build_report.py` after installing the requirements.
 
 The official GRABMyo dataset is hosted by [PhysioNet, release 1.1.0](https://physionet.org/content/grabmyo/1.1.0/). The assignment cites Pradhan, He & Jiang, *Scientific Data* 9, 733 (2022), DOI [10.1038/s41597-022-01836-y](https://doi.org/10.1038/s41597-022-01836-y). The source release is 9.4 GB uncompressed.
 
@@ -64,11 +64,41 @@ The classifiers are tuned with macro F1 as the primary selection metric. Logisti
 
 ## Results
 
-The repository does not include raw GRABMyo signals or trained outputs. Metrics below remain pending until a complete notebook run generates the CSV files under `results/`; no values are fabricated. After a successful run, transfer the values from `results/model_comparison/grouped_cv_model_comparison.csv` and `results/metrics/final_test_metrics.csv` into this table:
+The uploaded Colab notebook has recorded successful outputs for all 31 code cells on Python 3.13.18. Its setup found all 6,321 selected headers and 3,724 train/test signal files; dataset completeness and split checks passed. Three model procedures completed using the five participant-grouped folds. The Random Forest search used `n_iter=1`, a single preset, so its result is a baseline rather than a tuned optimum. Raw recordings, generated CSV files, and trained model binaries are not stored in this GitHub copy; the values below are transcribed from the completed Colab outputs.
 
-| Selected model | Best grouped-CV macro F1 (mean ± fold SD) | Test accuracy | Test macro precision | Test macro recall | Test macro F1 |
-|---|---:|---:|---:|---:|---:|
-| Pending dataset execution | Not computed | Not computed | Not computed | Not computed | Not computed |
+The selected model was chosen by training-only grouped-CV macro F1, before the independent test set was evaluated.
+
+| Model | Grouped-CV macro F1 (mean ± SD) |
+|---|---:|
+| Logistic Regression (selected) | 0.8901 ± 0.0236 |
+| SVM | 0.8726 ± 0.0200 |
+| Random Forest (single preset in the run) | 0.8239 ± 0.0214 |
+
+The downloaded Colab snapshot used shortened search grids for runtime: two C values for Logistic Regression, two C values for RBF-SVM, and `RandomizedSearchCV(n_iter=1)` for Random Forest. The Random Forest value is therefore a single-preset baseline, not a tuned optimum. The main project notebook retains the broader 16-iteration Random Forest search; that full search still needs a Colab rerun before treating the three-family comparison as complete.
+
+| Independent test metric | Result |
+|---|---:|
+| Accuracy | 0.9265 (454 / 490) |
+| Macro precision | 0.9271 |
+| Macro recall | 0.9265 |
+| Macro F1 | 0.9264 |
+| Balanced accuracy | 0.9265 |
+
+Each of the seven gestures contributed 70 test trials:
+
+| Gesture | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| Wrist Extension | 1.0000 | 0.9857 | 0.9928 |
+| Wrist Flexion | 0.9054 | 0.9571 | 0.9306 |
+| Forearm Supination | 0.9692 | 0.9000 | 0.9333 |
+| Forearm Pronation | 0.8806 | 0.8429 | 0.8613 |
+| Hand Open | 0.8592 | 0.8714 | 0.8652 |
+| Hand Close | 0.9577 | 0.9714 | 0.9645 |
+| Rest | 0.9178 | 0.9571 | 0.9371 |
+
+Per-participant test accuracy (49 trials each), from participants 34–43: 0.8367, 1.0000, 1.0000, 0.7755, 1.0000, 0.9388, 0.9592, 0.9796, 0.8571, 0.9184. Participant 37 was lowest; participants 35, 36, and 38 were correct on all 49 trials.
+
+The test set combines unseen participant identity with Session 3. It cannot isolate participant and day/electrode-placement effects, and its scores were not used to change preprocessing or select the model.
 
 The assignment states that accuracy is not graded. Method validity, grouped cross-validation, no participant leakage, and interpretation of unseen-person/unseen-session results take priority. The final test set must not be used to adjust any model or preprocessing choice.
 
@@ -80,7 +110,7 @@ After a successful notebook run, the project contains:
 - `results/feature_data/training_features.csv` and `results/feature_data/test_features.csv`.
 - `results/model_comparison/grouped_cv_model_comparison.csv`.
 - `results/metrics/final_test_metrics.csv`, `per_class_metrics.csv`, and `per_participant_accuracy.csv`.
-- `results/figures/confusion_matrix.png`, `per_class_f1.png`, and `per_participant_accuracy.png`.
+- `results/figures/` contains nine exported run figures: `raw_signal_gestures.png`, `rms_by_gesture.png`, `welch_psd_by_gesture.png`, `raw_vs_filtered.png`, `training_feature_distributions.png`, `training_feature_correlations.png`, `confusion_matrix.png`, `per_class_f1.png`, and `per_participant_accuracy.png`.
 - `config/preprocessing_config.json`.
 
 The simultaneous holdout of participant identity and recording day means the test result combines inter-participant differences with session/electrode-placement shifts; this split cannot isolate those effects. Whole-trial handcrafted features also omit within-trial temporal evolution.
@@ -89,4 +119,3 @@ The simultaneous holdout of participant identity and recording day means the tes
 
 - Pradhan, A., He, J. & Jiang, N. (2022). Multi-day dataset of forearm and wrist electromyogram for hand gesture recognition and biometrics. *Scientific Data*, 9, 733. [https://doi.org/10.1038/s41597-022-01836-y](https://doi.org/10.1038/s41597-022-01836-y).
 - GRABMyo v1.1.0. [PhysioNet dataset page](https://physionet.org/content/grabmyo/1.1.0/).
-

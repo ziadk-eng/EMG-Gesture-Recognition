@@ -1,6 +1,7 @@
 from pathlib import Path
 import base64
 import io
+import os
 import sys
 
 from reportlab.lib import colors
@@ -17,6 +18,8 @@ from reportlab.graphics.shapes import Drawing, Rect, String, Line, Circle, PolyL
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "output" / "pdf" / "Assignment_2_EMG_Gesture_Recognition_Report.pdf"
+OUT.parent.mkdir(parents=True, exist_ok=True)
+OUT = Path(os.environ.get("EMG_REPORT_OUT", OUT))
 OUT.parent.mkdir(parents=True, exist_ok=True)
 
 NAVY = colors.HexColor("#17324D")
@@ -131,6 +134,16 @@ def stage_banner(num, title, subtitle):
 
 def caption(text):
     return P(text, "Caption")
+
+
+def observed_image(name, max_width=CONTENT_W, max_height=390):
+    path = ROOT / "results" / "figures" / name
+    image = Image(str(path))
+    scale = min(max_width / image.imageWidth, max_height / image.imageHeight)
+    image.drawWidth = image.imageWidth * scale
+    image.drawHeight = image.imageHeight * scale
+    image.hAlign = "CENTER"
+    return image
 
 
 def table(rows, widths, header=True):
@@ -400,6 +413,98 @@ def evaluation_figure():
     return d
 
 
+def observed_cv_figure():
+    d = drawing(height=188)
+    label(d, 250, 169, "OBSERVED GROUPED-CV MACRO F1 (MEAN +/- SD)", 9, NAVY, True)
+    rows = [
+        ("Logistic Regression", 0.890111, 0.023627, BLUE),
+        ("SVM", 0.872599, 0.019969, TEAL),
+        ("Random Forest", 0.823862, 0.021362, AMBER),
+    ]
+    x0, plot_w = 154, 194
+    for tick in (0.0, 0.25, 0.5, 0.75, 1.0):
+        x = x0 + plot_w * tick
+        d.add(Line(x, 37, x, 146, strokeColor=GRID, strokeWidth=0.5))
+        label(d, x, 23, f"{tick:.2f}", 6.7, MUTED)
+    for i, (name, score, spread, color) in enumerate(rows):
+        y = 128 - i * 39
+        label(d, x0 - 9, y - 1, name, 7.5, INK, anchor="end")
+        bar_w = plot_w * score
+        d.add(Rect(x0, y - 7, bar_w, 14, fillColor=color, strokeColor=color))
+        lo = x0 + plot_w * (score - spread)
+        hi = x0 + plot_w * (score + spread)
+        d.add(Line(lo, y, hi, y, strokeColor=NAVY, strokeWidth=1.2))
+        d.add(Line(lo, y - 4, lo, y + 4, strokeColor=NAVY, strokeWidth=1.0))
+        d.add(Line(hi, y - 4, hi, y + 4, strokeColor=NAVY, strokeWidth=1.0))
+        label(d, x0 + plot_w + 9, y - 2, f"{score:.4f} +/- {spread:.4f}", 7.1, NAVY, True, anchor="start")
+    return d
+
+
+def observed_test_metrics_figure():
+    d = drawing(height=91)
+    cards = [
+        ("ACCURACY", "0.9265", BLUE),
+        ("MACRO PRECISION", "0.9271", TEAL),
+        ("MACRO RECALL", "0.9265", AMBER),
+        ("MACRO F1", "0.9264", colors.HexColor("#637D92")),
+    ]
+    for i, (title, value, color) in enumerate(cards):
+        x = 5 + i * 121
+        box(d, x, 12, 116, 65, WHITE, GRID, radius=6)
+        d.add(Rect(x, 70, 116, 7, fillColor=color, strokeColor=color))
+        label(d, x + 58, 52, title, 7.0, color, True)
+        label(d, x + 58, 29, value, 14, NAVY, True)
+    return d
+
+
+def observed_class_f1_figure():
+    d = drawing(height=211)
+    label(d, 250, 198, "INDEPENDENT TEST F1 BY GESTURE", 9, NAVY, True)
+    rows = [
+        ("Wrist Extension", 0.992806),
+        ("Wrist Flexion", 0.930556),
+        ("Forearm Supination", 0.933333),
+        ("Forearm Pronation", 0.861314),
+        ("Hand Open", 0.865248),
+        ("Hand Close", 0.964539),
+        ("Rest", 0.937063),
+    ]
+    x0, plot_w = 148, 276
+    for tick in (0.0, 0.25, 0.5, 0.75, 1.0):
+        x = x0 + plot_w * tick
+        d.add(Line(x, 28, x, 180, strokeColor=GRID, strokeWidth=0.45))
+        label(d, x, 14, f"{tick:.2f}", 6.5, MUTED)
+    for i, (name, score) in enumerate(rows):
+        y = 174 - i * 21
+        label(d, x0 - 8, y - 1, name, 7.2, INK, anchor="end")
+        d.add(Rect(x0, y - 6, plot_w * score, 12, fillColor=TEAL, strokeColor=TEAL))
+        label(d, x0 + plot_w + 7, y - 2, f"{score:.3f}", 7.0, NAVY, True, anchor="start")
+    return d
+
+
+def observed_participant_accuracy_figure():
+    d = drawing(height=157)
+    values = [
+        (34, 0.836735), (35, 1.000000), (36, 1.000000), (37, 0.775510),
+        (38, 1.000000), (39, 0.938776), (40, 0.959184), (41, 0.979592),
+        (42, 0.857143), (43, 0.918367),
+    ]
+    x0, baseline, chart_h = 29, 35, 91
+    d.add(Line(x0, baseline, 474, baseline, strokeColor=GRID, strokeWidth=0.8))
+    label(d, 12, baseline, "0", 6.5, MUTED, anchor="start")
+    label(d, 12, baseline + chart_h, "1", 6.5, MUTED, anchor="start")
+    d.add(Line(x0, baseline + chart_h, 474, baseline + chart_h, strokeColor=GRID, strokeWidth=0.5))
+    for i, (participant, accuracy) in enumerate(values):
+        x = 39 + i * 43
+        h = chart_h * accuracy
+        d.add(Rect(x, baseline, 25, h, fillColor=BLUE, strokeColor=BLUE))
+        label(d, x + 12.5, baseline + h + 4, f"{accuracy:.2f}", 6.3, NAVY, True)
+        label(d, x + 12.5, 18, str(participant), 6.4, MUTED)
+    label(d, 250, 143, "TEST PARTICIPANT ACCURACY (49 TRIALS EACH)", 8.6, NAVY, True)
+    label(d, 250, 6, "Participant ID", 6.5, MUTED)
+    return d
+
+
 def outputs_figure():
     d = drawing(height=190)
     stages = [
@@ -417,7 +522,7 @@ def outputs_figure():
         label(d, x + 78, y + 11, sub, 7.1, MUTED)
     label(d, 430, 133, "Run top to bottom", 8, NAVY, True)
     label(d, 430, 119, "same seed", 7.5, MUTED)
-    label(d, 250, 22, "The report currently explains intended outputs; measured values appear after dataset execution.", 7.6, MUTED)
+    label(d, 250, 22, "GitHub includes the source, report, and figure exports; Colab keeps the raw data and model binaries.", 7.4, MUTED)
     return d
 
 
@@ -459,9 +564,9 @@ story += [Spacer(1, 16 * mm), P("ASSIGNMENT 2 | METHODS REPORT", "Subsection"),
           Spacer(1, 2 * mm),
           P("Project focus", "Subsection"),
           P("This report explains the complete workflow implemented in the companion Jupyter notebook: data indexing, signal exploration, filtering, per-trial feature construction, leakage-safe model development, and final evaluation. The intended test is deliberately difficult: the model sees neither the test participants nor Session 3 during development.")]
-story += [P("Results status", "Subsection"),
-          P("The GRABMyo recordings were not available in the workspace when this report was prepared. Therefore, this document reports the assignment design and expected counts, but no measured classification results. Schematic signal figures are labeled; they are not recordings or predictions.", "Callout"),
-          P("Companion notebook: Assignment_2_EMG_Gesture_Recognition.ipynb  |  Dataset: GRABMyo v1.1.0", "SmallCustom"),
+story += [P("Recorded Colab run", "Subsection"),
+          P("The uploaded Colab notebook has successful recorded outputs for all 31 code cells on Python 3.13.18. It indexed 6,321 selected headers, found the 3,724 train/test signal files, passed the data checks, and selected Logistic Regression by participant-grouped cross-validation. The run used a single Random Forest preset (n_iter=1), so its RF result is a baseline; the broader search in the source notebook remains to be run.", "Callout"),
+          P("Source notebook: Assignment_2_EMG_Gesture_Recognition.ipynb  |  Executed snapshot: Assignment_2_EMG_Gesture_Recognition_Colab_Run.ipynb  |  Dataset: GRABMyo v1.1.0", "SmallCustom"),
           PageBreak()]
 
 # Stage 1
@@ -479,30 +584,47 @@ story += [stage_banner("1", "Dataset, loading, and metadata", "What is recorded,
 story += [stage_banner("2", "Signal exploration", "Inspect waveform amplitude and frequency content before filtering."),
           P("Exploration purpose", "Subsection"),
           P("Exploratory plots use representative training records only. A time trace can reveal contraction bursts, rest intervals, clipping, or gross artifacts. Welch power spectral density (PSD) provides a stable view of spectral energy and can help identify line-frequency interference. Examples across several gestures are useful for orientation, but they do not establish population-level class separation."),
-          exploration_figure(), caption("Figure 4. Schematic examples of a time trace and PSD. These curves are illustrative only; replace with notebook plots generated from the downloaded training recordings."),
+          exploration_figure(), caption("Figure 4. Schematic examples of a time trace and PSD. The actual training-signal plots were generated in Colab; these curves are illustrative, not recordings."),
           P("Interpretation rules", "Subsection"),
           P("Read the notebook plots as descriptive evidence from the sampled training trials. Compare amplitude ranges and broad spectral shapes across gestures, then inspect the neighborhood around 50 Hz. The optional notch is off by default: a narrow notch can also remove genuine EMG energy. The fixed low/high cutoffs are documented before final evaluation; test records are not used to select them."),
           P("What a real run should save", "Subsection"),
-          P("The notebook displays the raw time-domain examples, Welch spectra, channel amplitude summaries, and later a raw-versus-filtered view. These are generated from the actual WFDB signals after the dataset root is set. No waveform values or class trends are asserted in this report."),
-          P("The GRABMyo release is 9.4 GB uncompressed. Acquire release 1.1.0 from the official PhysioNet page and arrange `Session1`, `Session2`, and `Session3` under the configured dataset root.", "Callout"),
+          P("The notebook displays raw time-domain examples, Welch spectra, channel-amplitude summaries, and a raw-versus-filtered view from the actual WFDB recordings. The schematic guide is followed by the exported training-signal plots on the next page."),
+          P("The Colab setup fetched 6,321 selected headers and the 3,724 train/test signal files from GRABMyo v1.1.0. The complete release is 9.4 GB uncompressed; the assignment setup avoids downloading unused signal recordings.", "Callout"),
+          PageBreak()]
+
+story += [stage_banner("2b", "Observed training signals", "These plots are saved from the completed Colab run and use training records."),
+          P("The time traces show selected EMG channels over representative five-second gesture trials. RMS summarizes channel amplitude by gesture, while Welch PSD shows how signal power is distributed over frequency. These are descriptive examples from the run, not population estimates."),
+          observed_image("raw_signal_gestures.png", CONTENT_W - 5, 340),
+          caption("Figure 5. Actual training-record time-domain traces across the selected gestures."),
+          P("These records illustrate the raw waveform patterns that motivate checking both channel amplitude and frequency content.", "SmallCustom"),
+          PageBreak()]
+
+story += [stage_banner("2c", "Amplitude and frequency summaries", "Actual training-run outputs for RMS and Welch power spectral density."),
+          P("The RMS chart summarizes signal amplitude across channels for each gesture. Welch PSD estimates how training-signal power is distributed over frequency; broad shape differences are descriptive and do not prove class separability."),
+          observed_image("rms_by_gesture.png", CONTENT_W, 205),
+          caption("Figure 6. Observed channel RMS by gesture."),
+          observed_image("welch_psd_by_gesture.png", CONTENT_W, 205),
+          caption("Figure 7. Welch power spectral density by gesture."),
           PageBreak()]
 
 # Stage 3
 story += [stage_banner("3", "Signal preprocessing", "Apply a fixed, phase-preserving bandpass consistently to all included trials."),
           P("Filtering choice", "Subsection"),
           P("The notebook applies a fourth-order Butterworth 20–450 Hz bandpass using second-order sections and forward-backward filtering. The lower cutoff attenuates slow baseline and movement components; the upper cutoff attenuates high-frequency noise while remaining below the 1024 Hz Nyquist frequency. Forward-backward filtering avoids a net phase delay. The notch option at 50 Hz is disabled unless training-only PSD inspection supports using it."),
-          filter_figure(), caption("Figure 5. Fixed digital preprocessing configuration. The response curve is a schematic, not a measured filter response plot."),
+          filter_figure(), caption("Figure 8. Fixed digital preprocessing configuration. The response curve is a schematic, not a measured filter response plot."),
           P("Normalization and leakage control", "Subsection"),
           P("Raw channel signals are not normalized independently per recording, preserving amplitude information that can help distinguish contraction intensity. Logistic Regression and SVM use `StandardScaler` inside the scikit-learn pipeline, so each fold learns its mean and scale from that fold's training subset. The final estimator is refit on all training trials. Random Forest does not require feature scaling."),
           P("Before/after visualization", "Subsection"),
-          P("The notebook overlays the same training trial before and after filtering. A successful execution should show that the operation smooths out-of-band components while retaining the activity pattern. Fixed per-trial filtering has no fitted parameters and is applied identically to test signals after model selection."),
+          P("The notebook overlays the same training trial before and after filtering. The recorded output below shows that operation on an actual trial. Fixed per-trial filtering has no fitted parameters and is applied identically to test signals after model selection."),
+          observed_image("raw_vs_filtered.png", CONTENT_W, 165),
+          caption("Figure 9. Actual training trial before and after the fixed bandpass filter."),
           PageBreak()]
 
 # Stage 4
 story += [stage_banner("4", "Feature extraction", "Summarize each full five-second trial with complementary time, spectral, and wavelet features."),
           P("One vector per trial", "Subsection"),
           P("After filtering, each channel contributes 28 values. Six time-domain features quantify amplitude and local changes; seven frequency-domain features summarize spectral location and band energy; fifteen time-frequency features capture energy across five wavelet coefficient groups. Concatenating 16 channels gives 448 values for each recording. Each row retains participant/session/gesture/trial identifiers as metadata, while only the 448 numeric features enter the classifiers."),
-          feature_figure(), caption("Figure 6. Feature families and dimensionality. Distribution, comparison, and correlation plots in the notebook are computed from the training feature table."),
+          feature_figure(), caption("Figure 10. Feature families and dimensionality. Distribution, comparison, and correlation plots use the training feature table."),
           table([["Family", "Features per channel", "Why it helps"],
                  ["Time domain", "MAV, RMS, waveform length, zero crossings, slope sign changes, variance", "Activation level, energy, signal complexity and direction changes"],
                  ["Frequency domain", "Mean/median frequency, total power, power in 20–60, 60–120, 120–250, and 250–450 Hz bands", "Spectral location and where signal energy is concentrated"],
@@ -512,11 +634,23 @@ story += [stage_banner("4", "Feature extraction", "Summarize each full five-seco
           P("The notebook previews feature rows, plots selected feature distributions by gesture, and displays correlations among selected F1 features. Such plots can reveal scale differences and redundant descriptors. They are descriptive only; no feature selection is tuned on the test set. Non-finite values or a row count that differs from the source partition raise errors."),
           PageBreak()]
 
+story += [stage_banner("4b", "Training feature distributions", "Selected feature values by gesture in the completed Colab run."),
+          P("The distribution panels compare selected descriptors across gesture labels. These plots help describe the feature table; the model still receives all 448 numeric features, and the final test set does not guide feature selection."),
+          observed_image("training_feature_distributions.png", CONTENT_W, 425),
+          caption("Figure 11. Selected training-feature distributions by gesture."),
+          PageBreak()]
+
+story += [stage_banner("4c", "Training feature correlations", "Pairwise correlations among the selected F1 channel features."),
+          P("The matrix highlights pairs of F1 features that vary together. It is a descriptive view of the training feature table, not a feature-selection step; all 448 numeric features remain available to the classifiers."),
+          observed_image("training_feature_correlations.png", CONTENT_W, 380),
+          caption("Figure 12. Correlations among selected F1 channel features."),
+          PageBreak()]
+
 # Stage 5
 story += [stage_banner("5", "Fixed split and leakage prevention", "Keep participants and sessions exactly where the assignment places them."),
           P("Prescribed split", "Subsection"),
           P("Training uses participants 1–33 from Sessions 1 and 2. Testing uses participants 34–43 from Session 3 only. The other combinations are explicitly unused. This yields 3,234 training recordings, 490 test recordings, and 2,597 unused selected records. The test set represents entirely unseen participants and a recording day absent from training."),
-          split_figure(), caption("Figure 7. Counts and membership for train, test, and unused selected records. Segment lengths are proportional to the 6,321-record inventory."),
+          split_figure(), caption("Figure 13. Counts and membership for train, test, and unused selected records. Segment lengths are proportional to the 6,321-record inventory."),
           table([["Partition", "Participants", "Sessions", "Expected trials"],
                  ["Training", "1–33", "1 and 2", "33 × 2 × 49 = 3,234"],
                  ["Test", "34–43", "3", "10 × 49 = 490"],
@@ -527,7 +661,7 @@ story += [stage_banner("5", "Fixed split and leakage prevention", "Keep particip
           stage_banner("5b", "Participant-grouped cross-validation", "Estimate model performance without placing one participant in both fit and validation data."),
           P("Why grouping matters", "Subsection"),
           P("EMG amplitude, anatomy, electrode contact, and placement can create participant-specific patterns. Randomly splitting trials would place recordings from the same person into both training and validation sets, allowing the model to benefit from person-specific signatures. That would overstate performance for unseen people. `StratifiedGroupKFold` stratifies by gesture while grouping all records from each participant."),
-          cv_figure(), caption("Figure 8. Conceptual participant-grouped folds. Block counts are illustrative, not fold sizes; exact seeded membership is created and checked by the notebook."),
+          cv_figure(), caption("Figure 14. Conceptual participant-grouped folds. Block counts are illustrative, not fold sizes; exact seeded membership is created and checked by the notebook."),
           P("Fold validation", "Subsection"),
           P("The notebook builds five folds from the 33 training participants and explicitly verifies that fit and validation participant IDs are disjoint for each fold. It also checks that all seven gesture labels are present on both sides. The splitter uses participant ID as the group variable. Scaling remains inside each estimator pipeline, so validation values never contribute to fitted means or scales."),
           P("The reported fold spread is the standard deviation of the five selected-configuration validation macro-F1 scores. It describes variation across these folds, not a confidence interval."),
@@ -537,7 +671,7 @@ story += [stage_banner("5", "Fixed split and leakage prevention", "Keep particip
 story += [stage_banner("6", "Classification and hyperparameter tuning", "Compare three required model families on training participants only."),
           P("Models and tuning", "Subsection"),
           P("Logistic Regression is a linear baseline; SVM compares linear and radial-basis-function boundaries; Random Forest combines decision trees. Search spaces vary their regularization, kernels, trees, class weighting, and complexity controls. Macro F1 is the primary criterion so that each of the seven gestures contributes equally. Balanced accuracy can be reported alongside it."),
-          model_figure(), caption("Figure 9. Model families converge on a selection rule based only on grouped cross-validation."),
+          model_figure(), caption("Figure 15. Model families converge on a selection rule based only on grouped cross-validation."),
           table([["Model", "Search approach", "Core parameters explored"],
                  ["Logistic Regression", "Grid search", "C, solver, class weight, max iterations"],
                  ["SVM", "Grid search", "Linear/RBF kernel, C, gamma, class weight"],
@@ -552,7 +686,7 @@ story += [stage_banner("6", "Classification and hyperparameter tuning", "Compare
 story += [stage_banner("7", "Independent test evaluation", "Use the fixed test partition once and report aggregate, gesture-level, and participant-level outcomes."),
           P("Metrics", "Subsection"),
           P("Accuracy is the fraction of correct trials. Macro precision, macro recall, and macro F1 are computed by evaluating each class separately and averaging the seven class scores equally. Balanced accuracy is the average class recall. The assignment notes that accuracy is not graded; methodology and evidence about unseen-person generalization are the priority."),
-          evaluation_figure(), caption("Figure 10. Evaluation outputs and a matrix-layout schematic. No confusion counts, F1 values, or accuracies are shown because the dataset has not been run here."),
+          evaluation_figure(), caption("Figure 16. Evaluation workflow; the data-derived Colab results follow in Figures 17–21."),
           table([["Analysis", "What it answers"],
                  ["Confusion matrix", "Which gestures the model confuses; names label both axes"],
                  ["Per-class F1", "Which gestures are recognized more or less successfully"],
@@ -561,25 +695,86 @@ story += [stage_banner("7", "Independent test evaluation", "Use the fixed test p
                 [135, CONTENT_W - 135]),
           P("Interpretation limits", "Subsection"),
           P("The test simultaneously changes participant identity and session/day. A test drop therefore combines inter-participant variation with day-to-day signal or electrode-placement changes; this split cannot isolate those effects. Per-person accuracy exposes variation among the ten held-out participants. Test scores must not be used to revise preprocessing, features, or model choices."),
-          P("Results status", "Subsection"),
-          P("Metrics and visual outputs are generated from actual predictions by the notebook. They are not included as results in this report because the dataset was not present and the notebook was not executed. No model ranking or performance value is claimed.", "Callout"),
+          PageBreak()]
+
+# Observed Colab results
+story += [stage_banner("7a", "Observed grouped-CV and test results", "Recorded from the completed Colab run; model selection used training participants only."),
+          P("Training-only model comparison", "Subsection"),
+          P("All three search procedures completed on the same five participant-grouped folds. Logistic Regression had the highest mean macro F1 and was selected before test evaluation. Random Forest used only one preset in this quick run, so only its CV score is observed; its result is not a tuned optimum. The standard deviation describes variation across folds, not a confidence interval.", "BodyCustom"),
+          observed_cv_figure(), caption("Figure 17. Mean grouped-CV macro F1 and fold standard deviation for the run's three model procedures."),
+          table([["Model", "Grouped-CV macro F1 (mean +/- SD)"],
+                 ["Logistic Regression", "0.8901 +/- 0.0236"],
+                 ["SVM", "0.8726 +/- 0.0200"],
+                 ["Random Forest (one preset)", "0.8239 +/- 0.0214"]],
+                [180, CONTENT_W - 180]),
+          P("The downloaded Colab snapshot used quick search grids: two C values for Logistic Regression, two C values for RBF-SVM, and RandomizedSearchCV with n_iter=1 for Random Forest. Treat the Random Forest result as a single-preset baseline, not a tuned optimum. The main project notebook retains a 16-iteration Random Forest search, which still needs a Colab rerun for a complete three-model comparison.", "Callout"),
+          PageBreak(),
+          P("Independent test performance", "Subsection"),
+          P("The selected Logistic Regression model was evaluated once on the 490 fixed test trials from participants 34–43 in Session 3. It classified 454 of 490 trials correctly. Each gesture contributed 70 test trials.", "BodyCustom"),
+          observed_test_metrics_figure(), caption("Figure 18. Aggregate test metrics from the held-out participants and session."),
+          table([["Metric", "Observed test result"],
+                 ["Accuracy", "0.9265 (454 / 490)"],
+                 ["Macro precision", "0.9271"],
+                 ["Macro recall", "0.9265"],
+                 ["Macro F1", "0.9264"],
+                 ["Balanced accuracy", "0.9265"]],
+                [185, CONTENT_W - 185]),
+          PageBreak()]
+
+story += [stage_banner("7b", "Observed confusion matrix", "Rows are true gestures and columns are predictions for the fixed test set."),
+          P("The diagonal cells are correct predictions. Off-diagonal cells show which gestures were confused by the selected Logistic Regression model. Each true gesture contributes 70 trials. This matrix is included as rendered by the completed notebook."),
+          observed_image("confusion_matrix.png", CONTENT_W - 20, 465),
+          caption("Figure 19. Confusion matrix from the 490 independent test trials."),
+          P("The matrix supports the class-level precision, recall, and F1 values on the following page. These scores were not used to tune preprocessing or estimators.", "SmallCustom"),
+          PageBreak()]
+
+story += [stage_banner("7c", "Gesture-level test results", "Every gesture has 70 trials; per-class scores show where errors concentrate."),
+          P("The strongest F1 was Wrist Extension (0.9928); Forearm Pronation was the lowest (0.8613), followed by Hand Open (0.8652). The balanced class support makes these scores directly comparable across the seven labels.", "BodyCustom"),
+          observed_image("per_class_f1.png", CONTENT_W, 235), caption("Figure 20. Per-class test F1 rendered by the executed Colab notebook."),
+          table([["Gesture", "Precision", "Recall", "F1", "Support"],
+                 ["Wrist Extension", "1.0000", "0.9857", "0.9928", "70"],
+                 ["Wrist Flexion", "0.9054", "0.9571", "0.9306", "70"],
+                 ["Forearm Supination", "0.9692", "0.9000", "0.9333", "70"],
+                 ["Forearm Pronation", "0.8806", "0.8429", "0.8613", "70"],
+                 ["Hand Open", "0.8592", "0.8714", "0.8652", "70"],
+                 ["Hand Close", "0.9577", "0.9714", "0.9645", "70"],
+                 ["Rest", "0.9178", "0.9571", "0.9371", "70"]],
+                [162, 75, 75, 65, CONTENT_W - 377]),
+          PageBreak()]
+
+story += [stage_banner("7d", "Generalization across unseen participants", "All ten test participants contributed 49 trials from Session 3."),
+          P("Per-participant accuracy ranged from 0.7755 to 1.0000. Participants 35, 36, and 38 were classified correctly on all 49 trials; participant 37 had the lowest observed accuracy. This spread describes only the prescribed cohort and does not estimate performance for every possible group of people.", "BodyCustom"),
+          observed_image("per_participant_accuracy.png", CONTENT_W, 230), caption("Figure 21. Test accuracy by participant, rendered by the executed Colab notebook."),
+          table([["Participant", "Correct / trials", "Accuracy"],
+                 ["34", "41 / 49", "0.8367"],
+                 ["35", "49 / 49", "1.0000"],
+                 ["36", "49 / 49", "1.0000"],
+                 ["37", "38 / 49", "0.7755"],
+                 ["38", "49 / 49", "1.0000"],
+                 ["39", "46 / 49", "0.9388"],
+                 ["40", "47 / 49", "0.9592"],
+                 ["41", "48 / 49", "0.9796"],
+                 ["42", "42 / 49", "0.8571"],
+                 ["43", "45 / 49", "0.9184"]],
+                [120, 165, CONTENT_W - 285]),
+          P("Because participant identity and recording day change together, these results combine person-to-person variation with session and electrode-placement effects. The fixed test scores were not used to change preprocessing or select the model.", "Callout"),
           PageBreak()]
 
 # Reproducibility and conclusion
 story += [stage_banner("+", "Reproducibility and deliverables", "How to run the analysis and where generated evidence is stored."),
           P("Run procedure", "Subsection"),
-          P("Install the packages in `requirements.txt`, download and extract GRABMyo release 1.1.0, update `DATASET_ROOT` in the notebook if needed, and run cells from top to bottom. The notebook checks for all three session folders, validates the selected-record inventory, and stops if the data are incomplete. Its fixed seed, filter, wavelet configuration, CV splitter, and scoring metric are saved to the configuration file."),
-          outputs_figure(), caption("Figure 11. Expected project artifacts after a successful full run. These files are generated by the notebook; model and metric files are absent until then."),
+          P("In Colab, run the setup cell to install dependencies and fetch the selected PhysioNet files, then run all cells from top to bottom. Locally, install `requirements.txt` and run the same setup cell or provide the full release under the configured root. The notebook checks session folders and record counts, then writes its fixed seed, filter, wavelet, grouped-CV, and scoring settings to the configuration file."),
+          outputs_figure(), caption("Figure 22. Project output structure. The GitHub copy includes the notebooks, report, and recorded figure exports; raw signals and binary model artifacts remain in Colab."),
           table([["Artifact", "Purpose"],
                  ["Notebook", "Executable pipeline, displays, interpretations"],
                  ["models/", "Logistic Regression, SVM, Random Forest, selected best model"],
                  ["results/feature_data/", "One-row-per-trial training and test feature tables"],
                  ["results/metrics/", "Final metrics, per-class scores, per-participant accuracy"],
-                 ["results/figures/", "Confusion matrix, class-F1 and participant-accuracy figures"],
+                 ["results/figures/", "Nine PNG figures exported from the executed notebook"],
                  ["config/", "Reproducible preprocessing and CV settings"]],
                 [150, CONTENT_W - 150]),
           PageBreak(),
-          stage_banner("R", "Results interpretation and conclusion", "Report values from predictions after the dataset run; explain what evaluation does and does not show."),
+          stage_banner("R", "Results interpretation and conclusion", "Interpret the recorded evaluation without using test outcomes to revise the model."),
           P("Result reporting guide", "Subsection"),
           P("The selected model is chosen by the highest mean participant-grouped CV macro F1 before test evaluation. The independent test summary then reports accuracy, macro precision, macro recall, macro F1, and optionally balanced accuracy. Per-class F1 and the confusion matrix identify gesture-specific errors; participant accuracy reveals whether performance is consistent for all ten unseen participants."),
           table([["Output", "Interpretation"],
@@ -590,22 +785,22 @@ story += [stage_banner("+", "Reproducibility and deliverables", "How to run the 
                  ["Per-class F1", "Gesture-level balance of precision and recall; inspect with confusion counts"],
                  ["Participant accuracy", "49-trial accuracy for each of participants 34–43"]],
                 [120, CONTENT_W - 120]),
-          P("Current execution status", "Subsection"),
-          P("The dataset and scientific Python dependencies were not present when this report was prepared. Therefore, this report contains no measured scores, class ranking, trained estimators, or data-derived confusion matrix. The notebook contains executable code to generate these items from the actual recordings; update the tables and figures from its saved outputs after a successful run.", "Callout"),
+          P("Recorded execution", "Subsection"),
+          P("The Colab run completed setup, data checks, feature construction, participant-grouped model procedures, fixed model selection, independent test evaluation, confusion-matrix rendering, per-class analysis, participant analysis, and results discussion. Random Forest used n_iter=1, so its recorded score reflects only one preset. Raw signals, trained estimator files, and generated CSVs are not included in the local repository.", "Callout"),
           P("Conclusion and limits", "Subsection"),
           P("This design tests transfer to unseen participants and a different recording session. Because both participant identity and day change together, the evaluation cannot separate person-to-person differences from session or electrode-placement changes. A single fixed cohort also does not describe performance across every possible split. Keep the test set locked while making model-development decisions."),
           PageBreak(),
-          stage_banner("C", "Implementation checklist and references", "Separate completed code structure from the experiment that still needs real data."),
+          stage_banner("C", "Implementation checklist and references", "Completed pipeline, observed metrics, sources, and reproducibility notes."),
           P("Notebook implementation", "Subsection"),
           table([["Requirement", "Status in deliverables"],
-                 ["Seven gestures; F1–F16; WFDB", "Implemented in notebook; data run pending"],
-                 ["Fixed 3,234 / 490 split", "Assertions implemented"],
-                 ["Participant-grouped CV and fold checks", "Implemented; scores generated at runtime"],
-                 ["Three classifiers and grouped tuning", "Implemented; actual best settings pending"],
-                 ["Final metrics and visual analysis", "Code included; results pending actual predictions"]],
+                 ["Seven gestures; F1–F16; WFDB", "Implemented and executed in Colab"],
+                 ["Fixed 3,234 / 490 split", "Dataset and split checks passed"],
+                 ["Participant-grouped CV and fold checks", "Five grouped folds completed"],
+                 ["Three classifiers and grouped tuning", "Colab used one RF preset; full RF search remains"],
+                 ["Final metrics and visual analysis", "Test, class, and participant results recorded"]],
                 [220, CONTENT_W - 220]),
           P("Experimental execution", "Subsection"),
-          P("The report and notebook explain the pipeline and contain code for the required outputs. A full run still requires downloading GRABMyo v1.1.0, installing `requirements.txt`, and executing the notebook. The values in the final metrics, per-class table, participant table, figures, and saved model files must come from that run.", "Callout"),
+          P("The report and notebook explain the pipeline; the report records the completed Colab results. Raw GRABMyo signals and trained model files remain outside this repository. Rerun the notebook to regenerate them and verify results under a new runtime or software version.", "Callout"),
           P("References", "Subsection"),
           P("Pradhan, A., He, J. & Jiang, N. (2022). Multi-day dataset of forearm and wrist electromyogram for hand gesture recognition and biometrics. <i>Scientific Data</i>, 9, 733. doi:10.1038/s41597-022-01836-y.<br/>GRABMyo v1.1.0, PhysioNet: https://physionet.org/content/grabmyo/1.1.0/<br/>Assignment specification: IEEE EMBS CUSB-AI Committee, Session 2, Machine Learning for EMG, Assignment 2."),
           Spacer(1, 3 * mm),
