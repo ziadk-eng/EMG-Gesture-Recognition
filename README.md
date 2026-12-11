@@ -31,7 +31,9 @@ data/grabmyo/1.1.0/
 
 ## Download and installation
 
-Download GRABMyo v1.1.0 from PhysioNet and extract it so the three `Session` folders are inside `data/grabmyo/1.1.0`. PhysioNet lists the commands `physionet download grabmyo --version 1.1.0` and `wget -r -N -c -np https://physionet.org/files/grabmyo/1.1.0/`; the full uncompressed release is 9.4 GB. This project does not automatically start that large download.
+In Colab, open `Assignment_2_EMG_Gesture_Recognition.ipynb` and run the setup cell near the top. It installs WFDB plus the small download helpers, then fetches the assignment subset from the official [PhysioNet v1.1.0 release](https://physionet.org/content/grabmyo/1.1.0/): 6,321 selected `.hea` headers and 3,724 `.dat` training/test recordings. The setup caches files in `data/grabmyo/1.1.0`, reuses complete files on reruns, and skips unused signal files. The full release is 9.4 GB uncompressed; it is not downloaded.
+
+For a local run, install all project dependencies, then either run the same setup cell (requires internet) or download/extract the full release so the three `Session` folders are inside `data/grabmyo/1.1.0`. PhysioNet also lists `physionet download grabmyo --version 1.1.0` and `wget -r -N -c -np https://physionet.org/files/grabmyo/1.1.0/` for the complete database.
 
 Use Python 3.10 or newer, then run from this project directory:
 
@@ -40,7 +42,7 @@ python -m pip install -r requirements.txt
 jupyter lab
 ```
 
-Open `Assignment_2_EMG_Gesture_Recognition.ipynb`. If you stored the dataset elsewhere, update `DATASET_ROOT` in Section 4. Run the notebook from top to bottom. The first data cell checks all three session folders and stops with a clear message if they are unavailable.
+Open `Assignment_2_EMG_Gesture_Recognition.ipynb` and run from top to bottom. The setup cell provisions the data subset before imports and checks; the later completeness cell verifies all 129 participant/session groups. If you stored a full release elsewhere, update `DATASET_ROOT` in Section 4.
 
 ## Pipeline stages
 
@@ -62,7 +64,7 @@ The classifiers are tuned with macro F1 as the primary selection metric. Logisti
 
 ## Results
 
-No dataset files or trained outputs were present in the workspace when this project copy was prepared, and the active environment did not have WFDB or the required ML stack. Therefore the notebook has not been run against the full data here, and this README intentionally contains no fabricated metrics. The table records the current execution status. After a successful run, transfer the values from `results/model_comparison/grouped_cv_model_comparison.csv` and `results/metrics/final_test_metrics.csv` into this table:
+The repository does not include raw GRABMyo signals or trained outputs. Metrics below remain pending until a complete notebook run generates the CSV files under `results/`; no values are fabricated. After a successful run, transfer the values from `results/model_comparison/grouped_cv_model_comparison.csv` and `results/metrics/final_test_metrics.csv` into this table:
 
 | Selected model | Best grouped-CV macro F1 (mean ± fold SD) | Test accuracy | Test macro precision | Test macro recall | Test macro F1 |
 |---|---:|---:|---:|---:|---:|
@@ -87,3 +89,4 @@ The simultaneous holdout of participant identity and recording day means the tes
 
 - Pradhan, A., He, J. & Jiang, N. (2022). Multi-day dataset of forearm and wrist electromyogram for hand gesture recognition and biometrics. *Scientific Data*, 9, 733. [https://doi.org/10.1038/s41597-022-01836-y](https://doi.org/10.1038/s41597-022-01836-y).
 - GRABMyo v1.1.0. [PhysioNet dataset page](https://physionet.org/content/grabmyo/1.1.0/).
+
