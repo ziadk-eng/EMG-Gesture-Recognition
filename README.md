@@ -1,4 +1,4 @@
-# Assignment 2: GRABMyo EMG Gesture Recognition
+# GRABMyo EMG Gesture Recognition
 
 This project builds a reproducible seven-class EMG gesture classifier and evaluates it on people and a session that are fully excluded from model development. The source notebook is `Assignment_2_EMG_Gesture_Recognition.ipynb`; `Assignment_2_EMG_Gesture_Recognition_Colab_Run.ipynb` preserves the uploaded executed run and outputs.
 
